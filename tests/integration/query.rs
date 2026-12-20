@@ -88,6 +88,25 @@ fn test_in_set_file_not_found() {
 }
 
 #[test]
+fn test_cli_queries_message_accepted_after_predefined_capacity() {
+    use std::{io::Write, process::Stdio};
+
+    let record = "@timestamp=1704067200 timestamp=1704153600 time=1704240000 ts=1704326400 logger=app level=info message=long caller=main msg=short\n";
+    let mut child = Hl::command()
+        .args(["--query", ".msg=short"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(record.as_bytes()).unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("short"), "the query matched no record:\n{stdout}");
+}
+
+#[test]
 fn test_cli_rejects_unknown_level_in_query() {
     let output = Hl::command()
         .args(["--query", "level=x"])
