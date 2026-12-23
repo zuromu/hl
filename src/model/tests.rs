@@ -668,6 +668,26 @@ fn test_nested_predefined_fields(#[case] input: &[u8], #[case] expected: Option<
 }
 
 #[test]
+fn test_duplicate_predefined_field_names_keep_first_priority() {
+    // The structured logs spec: duplicate predefined field names in
+    // configuration use the first occurrence.
+    let predefined = PredefinedFields {
+        logger: Field {
+            names: vec!["a".into(), "b".into(), "a".into()],
+            show: FieldShowOption::Always,
+        }
+        .into(),
+        ..Default::default()
+    };
+    let parser = Parser::new(ParserSettings::new(&predefined, [], None));
+
+    let input = br#"{"a":"A","b":"B","msg":"m"}"#;
+    let record = RawRecord::parser().parse(input).next().unwrap().unwrap();
+    let record = parser.parse(&record.record);
+    assert_eq!(record.logger, Some("A"));
+}
+
+#[test]
 fn test_ignore_pattern() {
     let predefined = PredefinedFields::default();
     let ignore = vec!["secret".to_string(), "password*".to_string()];
